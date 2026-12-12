@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plateau Médical Eden — Gestion des Patients</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-light: #ccfbf1;
+      --accent: #0284c7;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: white;
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .clinic-brand h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.3px; }
+    .clinic-brand p { font-size: 0.85rem; opacity: 0.92; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* Navigation Tabs */
+    nav {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      background: none;
+      border: none;
+      padding: 14px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .tab-btn:hover { color: var(--primary); }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    /* Layout */
+    main { max-width: 1320px; margin: 20px auto; padding: 0 20px 40px; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      margin-bottom: 18px;
+    }
+    .card h2 { font-size: 1.08rem; margin-bottom: 12px; color: var(--primary-dark); display: flex; align-items: center; justify-content: space-between; }
+    .card h3 { font-size: 0.96rem; margin: 12px 0 8px; color: var(--text); }
+
+    /* KPI */
+    .kpi { border-left: 4px solid var(--primary); }
+    .kpi .label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .kpi .value { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
+
+    /* Forms */
+    .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+    label { display: block; font-size: 0.83rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15,118,110,0.12); }
+    textarea { min-height: 75px; resize: vertical; }
+
+    /* Multi-select exam chips */
+    .exam-group { margin-bottom: 14px; }
+    .exam-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .exam-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      background: #f8fafc;
+      user-select: none;
+      transition: all 0.15s;
+    }
+    .exam-chip input { width: auto; margin: 0; accent-color: var(--primary); }
+    .exam-chip.selected { background: var(--primary-light); border-color: var(--primary); color: var(--primary-dark); font-weight: 600; }
+
+    /* Buttons */
+    button, .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary { background: #e2e8f0; color: #1e293b; }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-accent { background: var(--accent); color: white; }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #f8fafc; font-weight: 700; color: #334155; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-ok { background: #dcfce7; color: var(--success); }
+    .badge-wait { background: #fef3c7; color: var(--warning); }
+
+    /* Ordonnance & Printable Preview */
+    .ordonnance-box {
+      border: 2px solid var(--primary);
+      border-radius: 10px;
+      padding: 18px;
+      background: #fff;
+    }
+    .ord-header {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      font-size: 0.85rem;
+    }
+    .file-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-top: 6px;
+      font-size: 0.84rem;
+    }
+
+    @media print {
+      header, nav, .no-print { display: none !important; }
+      body { background: white; }
+      .card { border: none; box-shadow: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="clinic-brand">
+    <h1>Plateau Médical Eden</h1>
+    <p>Liberté 3, N° 27A — Tél : 33 822 74 47 / Mobile : 76 570 70 42</p>
+  </div>
+  <div class="header-actions no-print">
+    <select id="activePatientSelect" onchange="selectPatient(this.value)" style="min-width: 220px; background: white; color: #0f172a;">
+      <option value="">-- Sélectionner un patient --</option>
+    </select>
+    <button class="btn btn-secondary btn-sm" onclick="exportData()">Exporter JSON</button>
+    <label class="btn btn-secondary btn-sm" style="margin:0; cursor:pointer;">
+      Importer JSON
+      <input type="file" accept=".json" onchange="importData(event)" style="display:none;" />
+    </label>
+    <button class="btn btn-accent btn-sm" onclick="copyShareInfo()">Lien / Partage</button>
+  </div>
+</header>
+
+<nav class="no-print">
+  <button class="tab-btn active" onclick="switchTab('accueil', this)">1. Accueil & RDV</button>
+  <button class="tab-btn" onclick="switchTab('medical', this)">2. Volet Médical & Bilans</button>
+  <button class="tab-btn" onclick="switchTab('facturation', this)">3. Facturation</button>
+  <button class="tab-btn" onclick="switchTab('comptabilite', this)">4. Comptabilité</button>
+</nav>
+
+<main>
+  <!-- ==================== VOLET 1 : ACCUEIL & RDV ==================== -->
+  <section id="accueil" class="section active">
+    <div class="grid-4">
+      <div class="card kpi"><div class="label">Patients enregistrés</div><div class="value" id="kpiPatients">0</div></div>
+      <div class="card kpi"><div class="label">Rendez-vous planifiés</div><div class="value" id="kpiRdv">0</div></div>
+      <div class="card kpi"><div class="label">Factures émises</div><div class="value" id="kpiFactures">0</div></div>
+      <div class="card kpi"><div class="label">Solde net (FCFA)</div><div class="value" id="kpiSolde">0</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Nouveau patient</h2>
+        <form onsubmit="addPatient(event)">
+          <div class="form-row">
+            <div><label>Prénom & Nom *</label><input type="text" id="pName" required placeholder="Ex: Aminata Diop" /></div>
+            <div><label>Âge / Sexe</label><input type="text" id="pAgeSex" placeholder="Ex: 38 ans / F" /></div>
+          </div>
+          <div class="form-row">
+            <div><label>Téléphone *</label><input type="text" id="pPhone" required placeholder="77 000 00 00" /></div>
+            <div><label>Adresse / Mutuelle</label><input type="text" id="pInsurance" placeholder="Liberté 3 / IPM..." /></div>
+          </div>
+          <div class="form-row">
+            <div><label>Motif de venue</label><input type="text" id="pReason" placeholder="Consultation générale, bilan..." /></div>
+          </div>
+          <button type="submit" class="btn btn-primary">Enregistrer le patient</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Planifier un rendez-vous</h2>
+        <form onsubmit="addAppointment(event)">
+          <div class="form-row">
+            <div>
+              <label>Patient *</label>
+              <select id="rdvPatient" required></select>
+            </div>
+            <div>
+              <label>Date & Heure *</label>
+              <input type="datetime-local" id="rdvDate" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div>
+              <label>Médecin / Service</label>
+              <input type="text" id="rdvDoctor" placeholder="Dr Ndiaye — Médecine / Cardio" />
+            </div>
+            <div>
+              <label>Note</label>
+              <input type="text" id="rdvNote" placeholder="À jeun, apporter anciens examens..." />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Ajouter le rendez-vous</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Liste des patients</h2>
+      <table>
+        <thead>
+          <tr><th>Patient</th><th>Âge/Sexe</th><th>Téléphone</th><th>Motif / Mutuelle</th><th class="no-print">Actions</th></tr>
+        </thead>
+        <tbody id="patientsTableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Agenda des rendez-vous</h2>
+      <table>
+        <thead>
+          <tr><th>Date & Heure</th><th>Patient</th><th>Service / Médecin</th><th>Note</th><th class="no-print">Action</th></tr>
+        </thead>
+        <tbody id="rdvTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ==================== VOLET 2 : MEDICAL ==================== -->
+  <section id="medical" class="section">
+    <div class="card">
+      <h2>Dossier médical actif : <span id="medCurrentPatientName" style="color:var(--accent)">Aucun patient sélectionné</span></h2>
+      <p style="font-size:0.88rem; color:var(--muted);">Sélectionnez un patient dans la barre supérieure ou dans la liste des patients à l'Accueil.</p>
+    </div>
+
+    <div class="grid-2">
+      <!-- Bilan & Examens Multi-sélection -->
+      <div class="card">
+        <h2>Créer un bilan & examens (sélection multiple)</h2>
+        <form onsubmit="saveBilan(event)">
+          <div class="form-row">
+            <div><label>Titre du bilan *</label><input type="text" id="bilanTitle" required placeholder="Ex: Bilan cardiovasculaire et métabolique" /></div>
+            <div><label>Date</label><input type="date" id="bilanDate" /></div>
+          </div>
+
+          <div class="exam-group">
+            <label>Examens cardiovasculaires</label>
+            <div class="exam-options" id="cardioOptions"></div>
+          </div>
+
+          <div class="exam-group">
+            <label>Examens d'imagerie</label>
+            <div class="exam-options" id="imagingOptions"></div>
+          </div>
+
+          <div class="exam-group">
+            <label>Examens de laboratoire</label>
+            <div class="exam-options" id="labOptions"></div>
+          </div>
+
+          <div class="form-row">
+            <div><label>Autres examens personnalisés</label><input type="text" id="customExams" placeholder="Séparés par des virgules..." /></div>
+          </div>
+
+          <div>
+            <label>Synthèse clinique / Conclusion du bilan</label>
+            <textarea id="bilanNotes" placeholder="Constantes, antécédents, observations cliniques..."></textarea>
+          </div>
+
+          <div style="margin-top:12px;">
+            <label>Ajouter des fichiers depuis l'ordinateur (PDF, images, résultats...)</label>
+            <input type="file" id="bilanFiles" multiple onchange="handleFileUpload(event)" />
+            <div id="uploadedFilesPreview"></div>
+          </div>
+
+          <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary">Enregistrer le bilan</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Format d'Ordonnance -->
+      <div class="card">
+        <h2>
+          <span>Format d'ordonnance</span>
+          <button class="btn btn-secondary btn-sm no-print" onclick="window.print()">Imprimer l'ordonnance</button>
+        </h2>
+        <div class="form-row no-print">
+          <div><label>Médecin prescripteur</label><input type="text" id="ordDoctor" value="Dr — Plateau Médical Eden" oninput="renderOrdonnance()" /></div>
+          <div><label>Date</label><input type="date" id="ordDate" oninput="renderOrdonnance()" /></div>
+        </div>
+        <div class="no-print" style="margin-bottom:12px;">
+          <label>Médicaments, posologie et recommandations</label>
+          <textarea id="ordContent" style="min-height:110px;" placeholder="1. Amoxicilline 1g : 1 cp matin et soir pendant 7 jours&#10;2. Paracétamol 1g : si douleur ou fièvre (max 3g/j)" oninput="renderOrdonnance()"></textarea>
+        </div>
+
+        <div class="ordonnance-box" id="ordonnancePreview">
+          <div class="ord-header">
+            <div>
+              <strong>PLATEAU MÉDICAL EDEN</strong><br />
+              Liberté 3, N° 27A<br />
+              Tél : 33 822 74 47 / 76 570 70 42
+            </div>
+            <div style="text-align:right;">
+              <strong id="ordPrevDate"></strong><br />
+              <span id="ordPrevDoctor"></span>
+            </div>
+          </div>
+          <p style="margin-bottom:10px;"><strong>Patient :</strong> <span id="ordPrevPatient">Non sélectionné</span></p>
+          <div style="white-space:pre-line; min-height:120px; padding:8px; background:#f8fafc; border-radius:6px;" id="ordPrevBody">Aucune prescription saisie.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Historique des bilans & fichiers du patient</h2>
+      <div id="bilansList"></div>
+    </div>
+  </section>
+
+  <!-- ==================== VOLET 3 : FACTURATION ==================== -->
+  <section id="facturation" class="section">
+    <div class="card">
+      <h2>Créer une facture</h2>
+      <form onsubmit="addInvoice(event)">
+        <div class="form-row">
+          <div><label>Patient *</label><select id="invPatient" required></select></div>
+          <div><label>Prestation / Acte médical *</label><input type="text" id="invService" required placeholder="Consultation + ECG + Bilan sanguin" /></div>
+          <div><label>Montant (FCFA) *</label><input type="number" id="invAmount" required min="0" step="100" placeholder="25000" /></div>
+          <div>
+            <label>Statut</label>
+            <select id="invStatus">
+              <option value="Payée">Payée</option>
+              <option value="En attente">En attente</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Émettre la facture</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Factures enregistrées</h2>
+      <table>
+        <thead>
+          <tr><th>N° Facture</th><th>Date</th><th>Patient</th><th>Prestation</th><th>Montant</th><th>Statut</th><th class="no-print">Actions</th></tr>
+        </thead>
+        <tbody id="invoicesTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ==================== VOLET 4 : COMPTABILITE ==================== -->
+  <section id="comptabilite" class="section">
+    <div class="grid-3">
+      <div class="card kpi"><div class="label">Recettes encaissées (FCFA)</div><div class="value" id="accIncome" style="color:var(--success)">0</div></div>
+      <div class="card kpi"><div class="label">Dépenses enregistrées (FCFA)</div><div class="value" id="accExpense" style="color:var(--danger)">0</div></div>
+      <div class="card kpi"><div class="label">Résultat net (FCFA)</div><div class="value" id="accNet">0</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Enregistrer une dépense / charge du cabinet</h2>
+      <form onsubmit="addExpense(event)">
+        <div class="form-row">
+          <div><label>Libellé *</label><input type="text" id="expLabel" required placeholder="Achat réactifs, fournitures, loyer..." /></div>
+          <div>
+            <label>Catégorie</label>
+            <select id="expCat">
+              <option value="Matériel médical">Matériel médical</option>
+              <option value="Fonctionnement">Fonctionnement</option>
+              <option value="Salaires & honoraires">Salaires & honoraires</option>
+              <option value="Autre">Autre</option>
+            </select>
+          </div>
+          <div><label>Montant (FCFA) *</label><input type="number" id="expAmount" required min="0" step="100" placeholder="15000" /></div>
+          <div><label>Date</label><input type="date" id="expDate" /></div>
+        </div>
+        <button type="submit" class="btn btn-primary">Ajouter la dépense</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Journal des dépenses</h2>
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th>Montant</th><th class="no-print">Action</th></tr>
+        </thead>
+        <tbody id="expensesTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+  const EXAMS = {
+    cardio: ["ECG 12 dérivations", "Échocardiographie Doppler", "MAPA (Holter tensionnel)", "Holter ECG 24h", "Épreuve d'effort"],
+    imaging: ["Échographie abdominale", "Échographie pelvienne / obstétricale", "Radiographie thorax (Face)", "Scanner (TDM)", "IRM"],
+    lab: ["NFS (Numération Formule Sanguine)", "Glycémie à jeun / HbA1c", "Bilan lipidique (Cholestérol, TG)", "Créatininémie & DFG", "Transaminases (ASAT/ALAT)", "ECBU / CRP"]
+  };
+
+  const STORAGE_KEY = "plateau_medical_eden_v1";
+
+  let state = {
+    patients: [],
+    appointments: [],
+    bilans: [],
+    invoices: [],
+    expenses: [],
+    selectedPatientId: ""
+  };
+
+  let pendingFiles = [];
+
+  function loadState() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      try { state = { ...state, ...JSON.parse(raw) }; } catch (e) {}
+    }
+    const today = new Date().toISOString().split("T")[0];
+    if (!document.getElementById("bilanDate").value) document.getElementById("bilanDate").value = today;
+    if (!document.getElementById("ordDate").value) document.getElementById("ordDate").value = today;
+    if (!document.getElementById("expDate").value) document.getElementById("expDate").value = today;
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    renderAll();
+  }
+
+  function formatFCFA(num) {
+    return Number(num || 0).toLocaleString("fr-FR") + " FCFA";
+  }
+
+  function switchTab(tabId, btn) {
+    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(tabId).classList.add("active");
+    if (btn) btn.classList.add("active");
+  }
+
+  function renderExamChips() {
+    const groups = [
+      { id: "cardioOptions", list: EXAMS.cardio },
+      { id: "imagingOptions", list: EXAMS.imaging },
+      { id: "labOptions", list: EXAMS.lab }
+    ];
+    groups.forEach(g => {
+      const container = document.getElementById(g.id);
+      container.innerHTML = "";
+      g.list.forEach(item => {
+        const label = document.createElement("label");
+        label.className = "exam-chip";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.value = item;
+        cb.onchange = () => label.classList.toggle("selected", cb.checked);
+        label.appendChild(cb);
+        label.appendChild(document.createTextNode(item));
+        container.appendChild(label);
+      });
+    });
+  }
+
+  function addPatient(e) {
+    e.preventDefault();
+    const patient = {
+      id: "pat_" + Date.now(),
+      name: document.getElementById("pName").value.trim(),
+      ageSex: document.getElementById("pAgeSex").value.trim(),
+      phone: document.getElementById("pPhone").value.trim(),
+      insurance: document.getElementById("pInsurance").value.trim(),
+      reason: document.getElementById("pReason").value.trim()
+    };
+    state.patients.unshift(patient);
+    state.selectedPatientId = patient.id;
+    e.target.reset();
+    saveState();
+  }
+
+  function deletePatient(id) {
+    if (!confirm("Supprimer ce patient ?")) return;
+    state.patients = state.patients.filter(p => p.id !== id);
+    if (state.selectedPatientId === id) state.selectedPatientId = "";
+    saveState();
+  }
+
+  function selectPatient(id) {
+    state.selectedPatientId = id;
+    saveState();
+  }
+
+  function addAppointment(e) {
+    e.preventDefault();
+    const rdv = {
+      id: "rdv_" + Date.now(),
+      patientId: document.getElementById("rdvPatient").value,
+      date: document.getElementById("rdvDate").value,
+      doctor: document.getElementById("rdvDoctor").value.trim() || "Consultation",
+      note: document.getElementById("rdvNote").value.trim()
+    };
+    state.appointments.push(rdv);
+    state.appointments.sort((a, b) => a.date.localeCompare(b.date));
+    e.target.reset();
+    saveState();
+  }
+
+  function deleteAppointment(id) {
+    state.appointments = state.appointments.filter(r => r.id !== id);
+    saveState();
+  }
+
+  function handleFileUpload(e) {
+    const files = Array.from(e.target.files || []);
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingFiles.push({
+          name: file.name,
+          type: file.type || "fichier",
+          size: Math.round(file.size / 1024) + " Ko",
+          dataUrl: reader.result
+        });
+        renderPendingFiles();
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderPendingFiles() {
+    const box = document.getElementById("uploadedFilesPreview");
+    box.innerHTML = pendingFiles.map((f, idx) => `
+      <div class="file-item">
+        <span><strong>${f.name}</strong> (${f.size})</span>
+        <button type="button" class="btn btn-danger btn-sm" onclick="removePendingFile(${idx})">Retirer</button>
+      </div>
+    `).join("");
+  }
+
+  function removePendingFile(idx) {
+    pendingFiles.splice(idx, 1);
+    renderPendingFiles();
+  }
+
+  function saveBilan(e) {
+    e.preventDefault();
+    if (!state.selectedPatientId) {
+      alert("Veuillez d'abord sélectionner un patient.");
+      return;
+    }
+    const checked = Array.from(document.querySelectorAll("#medical input[type='checkbox']:checked")).map(c => c.value);
+    const custom = document.getElementById("customExams").value
+      .split(",")
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    const bilan = {
+      id: "bil_" + Date.now(),
+      patientId: state.selectedPatientId,
+      title: document.getElementById("bilanTitle").value.trim(),
+      date: document.getElementById("bilanDate").value,
+      exams: [...checked, ...custom],
+      notes: document.getElementById("bilanNotes").value.trim(),
+      files: [...pendingFiles]
+    };
+
+    state.bilans.unshift(bilan);
+    pendingFiles = [];
+    document.getElementById("bilanFiles").value = "";
+    renderPendingFiles();
+    document.getElementById("bilanTitle").value = "";
+    document.getElementById("customExams").value = "";
+    document.getElementById("bilanNotes").value = "";
+    document.querySelectorAll("#medical input[type='checkbox']").forEach(c => {
+      c.checked = false;
+      c.parentElement.classList.remove("selected");
+    });
+    saveState();
+  }
+
+  function renderOrdonnance() {
+    const pat = state.patients.find(p => p.id === state.selectedPatientId);
+    document.getElementById("ordPrevPatient").textContent = pat
+      ? `${pat.name} ${pat.ageSex ? "(" + pat.ageSex + ")" : ""} — Tél: ${pat.phone}`
+      : "Non sélectionné";
+    document.getElementById("ordPrevDoctor").textContent = document.getElementById("ordDoctor").value;
+    document.getElementById("ordPrevDate").textContent = "Date : " + (document.getElementById("ordDate").value || "");
+    const content = document.getElementById("ordContent").value.trim();
+    document.getElementById("ordPrevBody").textContent = content || "Aucune prescription saisie.";
+  }
+
+  function addInvoice(e) {
+    e.preventDefault();
+    const inv = {
+      id: "FAC-" + String(state.invoices.length + 1).padStart(4, "0"),
+      date: new Date().toISOString().split("T")[0],
+      patientId: document.getElementById("invPatient").value,
+      service: document.getElementById("invService").value.trim(),
+      amount: Number(document.getElementById("invAmount").value),
+      status: document.getElementById("invStatus").value
+    };
+    state.invoices.unshift(inv);
+    e.target.reset();
+    saveState();
+  }
+
+  function toggleInvoiceStatus(id) {
+    const inv = state.invoices.find(i => i.id === id);
+    if (inv) {
+      inv.status = inv.status === "Payée" ? "En attente" : "Payée";
+      saveState();
+    }
+  }
+
+  function deleteInvoice(id) {
+    state.invoices = state.invoices.filter(i => i.id !== id);
+    saveState();
+  }
+
+  function addExpense(e) {
+    e.preventDefault();
+    const exp = {
+      id: "EXP-" + Date.now(),
+      label: document.getElementById("expLabel").value.trim(),
+      category: document.getElementById("expCat").value,
+      amount: Number(document.getElementById("expAmount").value),
+      date: document.getElementById("expDate").value
+    };
+    state.expenses.unshift(exp);
+    e.target.reset();
+    document.getElementById("expDate").value = new Date().toISOString().split("T")[0];
+    saveState();
+  }
+
+  function deleteExpense(id) {
+    state.expenses = state.expenses.filter(x => x.id !== id);
+    saveState();
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "plateau-medical-eden-sauvegarde.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = JSON.parse(reader.result);
+        state = { ...state, ...imported };
+        saveState();
+        alert("Données importées avec succès.");
+      } catch {
+        alert("Fichier JSON invalide.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function copyShareInfo() {
+    const msg =
+      "Pour accéder à Plateau Médical Eden sur d'autres machines :\n" +
+      "1. Hébergez ce fichier index.html sur un lien web (ex. Netlify Drop, Vercel ou GitHub Pages) pour obtenir une URL partageable.\n" +
+      "2. Utilisez 'Exporter JSON' / 'Importer JSON' en haut à droite pour transférer les dossiers entre postes.";
+    alert(msg);
+  }
+
+  function renderAll() {
+    const getPatName = (id) => (state.patients.find(p => p.id === id) || {}).name || "Patient inconnu";
+
+    // Patient dropdowns
+    const selects = ["activePatientSelect", "rdvPatient", "invPatient"];
+    selects.forEach(selId => {
+      const sel = document.getElementById(selId);
+      const prev = selId === "activePatientSelect" ? state.selectedPatientId : sel.value;
+      sel.innerHTML = `<option value="">-- Choisir un patient --</option>` +
+        state.patients.map(p => `<option value="${p.id}" ${p.id === prev ? "selected" : ""}>${p.name} (${p.phone})</option>`).join("");
+    });
+
+    // Patients table
+    document.getElementById("patientsTableBody").innerHTML = state.patients.map(p => `
+      <tr>
+        <td><strong>${p.name}</strong></td>
+        <td>${p.ageSex || "-"}</td>
+        <td>${p.phone}</td>
+        <td>${[p.reason, p.insurance].filter(Boolean).join(" / ") || "-"}</td>
+        <td class="no-print">
+          <button class="btn btn-secondary btn-sm" onclick="selectPatient('${p.id}'); switchTab('medical', document.querySelectorAll('.tab-btn')[1]);">Ouvrir dossier</button>
+          <button class="btn btn-danger btn-sm" onclick="deletePatient('${p.id}')">Suppr.</button>
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="5" style="color:var(--muted)">Aucun patient enregistré.</td></tr>`;
+
+    // RDV table
+    document.getElementById("rdvTableBody").innerHTML = state.appointments.map(r => `
+      <tr>
+        <td>${r.date.replace("T", " ")}</td>
+        <td><strong>${getPatName(r.patientId)}</strong></td>
+        <td>${r.doctor}</td>
+        <td>${r.note || "-"}</td>
+        <td class="no-print"><button class="btn btn-danger btn-sm" onclick="deleteAppointment('${r.id}')">Annuler</button></td>
+      </tr>
+    `).join("") || `<tr><td colspan="5" style="color:var(--muted)">Aucun rendez-vous planifié.</td></tr>`;
+
+    // Medical active patient & bilans
+    const activePat = state.patients.find(p => p.id === state.selectedPatientId);
+    document.getElementById("medCurrentPatientName").textContent = activePat
+      ? `${activePat.name} — ${activePat.phone}`
+      : "Aucun patient sélectionné";
+
+    const patBilans = state.bilans.filter(b => b.patientId === state.selectedPatientId);
+    document.getElementById("bilansList").innerHTML = !activePat
+      ? `<p style="color:var(--muted)">Sélectionnez un patient pour voir ses bilans.</p>`
+      : (patBilans.map(b => `
+        <div class="card" style="background:#f8fafc; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <strong>${b.title}</strong>
+            <span class="badge badge-ok">${b.date}</span>
+          </div>
+          ${b.exams.length ? `<p style="margin-top:8px; font-size:0.86rem;"><strong>Examens :</strong> ${b.exams.join(", ")}</p>` : ""}
+          ${b.notes ? `<p style="margin-top:6px; font-size:0.86rem;"><strong>Conclusion :</strong> ${b.notes}</p>` : ""}
+          ${b.files && b.files.length ? `
+            <div style="margin-top:8px;">
+              <strong style="font-size:0.84rem;">Fichiers joints :</strong>
+              ${b.files.map(f => `<div class="file-item"><a href="${f.dataUrl}" download="${f.name}">${f.name}</a><span>${f.size}</span></div>`).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `).join("") || `<p style="color:var(--muted)">Aucun bilan enregistré pour ce patient.</p>`);
+
+    renderOrdonnance();
+
+    // Invoices
+    document.getElementById("invoicesTableBody").innerHTML = state.invoices.map(i => `
+      <tr>
+        <td><strong>${i.id}</strong></td>
+        <td>${i.date}</td>
+        <td>${getPatName(i.patientId)}</td>
+        <td>${i.service}</td>
+        <td><strong>${formatFCFA(i.amount)}</strong></td>
+        <td><span class="badge ${i.status === "Payée" ? "badge-ok" : "badge-wait"}">${i.status}</span></td>
+        <td class="no-print">
+          <button class="btn btn-secondary btn-sm" onclick="toggleInvoiceStatus('${i.id}')">Changer statut</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteInvoice('${i.id}')">Suppr.</button>
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="7" style="color:var(--muted)">Aucune facture.</td></tr>`;
+
+    // Expenses & Accounting KPIs
+    document.getElementById("expensesTableBody").innerHTML = state.expenses.map(x => `
+      <tr>
+        <td>${x.date}</td>
+        <td><strong>${x.label}</strong></td>
+        <td>${x.category}</td>
+        <td>${formatFCFA(x.amount)}</td>
+        <td class="no-print"><button class="btn btn-danger btn-sm" onclick="deleteExpense('${x.id}')">Suppr.</button></td>
+      </tr>
+    `).join("") || `<tr><td colspan="5" style="color:var(--muted)">Aucune dépense enregistrée.</td></tr>`;
+
+    const income = state.invoices.filter(i => i.status === "Payée").reduce((s, i) => s + Number(i.amount || 0), 0);
+    const expense = state.expenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+    const net = income - expense;
+
+    document.getElementById("kpiPatients").textContent = state.patients.length;
+    document.getElementById("kpiRdv").textContent = state.appointments.length;
+    document.getElementById("kpiFactures").textContent = state.invoices.length;
+    document.getElementById("kpiSolde").textContent = formatFCFA(net);
+
+    document.getElementById("accIncome").textContent = formatFCFA(income);
+    document.getElementById("accExpense").textContent = formatFCFA(expense);
+    document.getElementById("accNet").textContent = formatFCFA(net);
+  }
+
+  renderExamChips();
+  loadState();
+  renderAll();
+</script>
+</body>
+</html>
